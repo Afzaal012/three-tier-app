@@ -5,35 +5,28 @@ pipeline {
     stages {
         stage('Build Application') {
             steps {
-                build job: 'Build-Three-Tier-App',
-                      wait: true,
-                      propagate: true
+                echo 'Preparing Selenium Environment'
+                sh 'python3 --version'
+                sh 'google-chrome --version'
             }
         }
 
         stage('Test Application') {
             steps {
-                build job: 'Test-Three-Tier-App',
-                      wait: true,
-                      propagate: true
-            }
-        }
-
-        stage('Deploy Application') {
-            steps {
-                build job: 'Deploy-Three-Tier-App',
-                      wait: true,
-                      propagate: true
+                echo 'Running Selenium Test'
+                sh 'python3 -m pip install selenium --break-system-packages'
+                sh 'python3 firsttest.py'
             }
         }
     }
 
     post {
         success {
-            echo 'Build, test, and deployment completed successfully!'
+            echo 'Selenium Test Completed Successfully!'
         }
         failure {
-            echo 'CI/CD failed. Check the failed downstream job.'
+            echo 'Selenium Test Failed!'
         }
     }
 }
+
