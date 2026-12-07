@@ -1,6 +1,11 @@
+
 pipeline {
     agent any
-    options { timestamps(); disableConcurrentBuilds() }
+
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
 
     stages {
         stage('Checkout') {
@@ -9,6 +14,7 @@ pipeline {
                     url: 'https://github.com/Afzaal012/three-tier-app.git'
             }
         }
+
         stage('Validate Compose') {
             steps {
                 sh '''
@@ -19,22 +25,28 @@ pipeline {
                 '''
             }
         }
-        stage('Integration Test') {
+
+        stage('Integration and Selenium Test') {
             steps {
                 sh '''
                     set -eu
+
                     export DB_PASSWORD=lab-db-password-change-me
                     export MYSQL_ROOT_PASSWORD=lab-root-password-change-me
                     export FRONTEND_PORT=18081
+
                     PROJECT=three-tier-test
 
                     cleanup() {
                         docker compose -p "$PROJECT" down --volumes --remove-orphans
                     }
+
                     trap cleanup EXIT
 
                     docker compose -p "$PROJECT" up -d --no-build
+
                     ready=0
+
                     for i in $(seq 1 45); do
                         if curl -fsS http://127.0.0.1:18081/api/health >/tmp/three-tier-health.json; then
                             ready=1
@@ -50,16 +62,31 @@ pipeline {
                     fi
 
                     grep -q 'healthy' /tmp/three-tier-health.json
+
                     curl -fsS http://127.0.0.1:18081/api/students >/tmp/three-tier-students.json
+
                     grep -q 'Ali Hassan' /tmp/three-tier-students.json
                     grep -q 'Sara Ahmed' /tmp/three-tier-students.json
-                    echo "PASS: API health, MySQL connectivity, and sample records."
+
+                    echo "Integration tests passed!"
+
+                    python3 -c "import selenium; print('Selenium:', selenium.__version__)"
+
+                    python3 selenium_test.py
+
+                    echo "All tests completed successfully!"
                 '''
             }
         }
     }
+
     post {
-        success { echo 'Integration tests passed.' }
-        failure { echo 'Integration tests failed. Review Console Output.' }
+        success {
+            echo 'Integration and Selenium tests passed!'
+        }
+
+        failure {
+            echo 'Testing failed. Check Console Output.'
+        }
     }
 }
