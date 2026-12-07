@@ -1,5 +1,4 @@
 
-
 pipeline {
     agent any
 
@@ -9,27 +8,54 @@ pipeline {
                 echo 'Preparing Selenium Environment'
                 sh 'python3 --version'
                 sh 'google-chrome --version'
+                sh 'docker --version'
+                sh 'docker compose version'
+            }
+        }
+
+        stage('Start Application') {
+            steps {
+                sh '''
+                    export DB_PASSWORD=lab-db-password-change-me
+                    export MYSQL_ROOT_PASSWORD=lab-root-password-change-me
+                    export FRONTEND_PORT=18081
+
+                    docker compose -p selenium-test up -d --build
+                '''
             }
         }
 
         stage('Test Application') {
             steps {
-                echo 'Running Selenium Test'
-                sh 'python3 -m pip install selenium --break-system-packages'
-                sh 'python3 selenium_test.py'
-            }
-        }
+                sh '''
+                    set -e
 
-        stage('Deploy Application') {
-            steps {
-                echo 'Selenium tests passed. Application is ready for deployment.'
+                    for i in $(seq 1 45); do
+                        if curl -fsS http://127.0.0.1:18081/api/health; then
+                            break
+                        fi
+                        sleep 2
+                    done
+
+                    python3 selenium_test.py
+                '''
             }
         }
     }
 
     post {
+        always {
+            sh '''
+                export DB_PASSWORD=lab-db-password-change-me
+                export MYSQL_ROOT_PASSWORD=lab-root-password-change-me
+                export FRONTEND_PORT=18081
+
+                docker compose -p selenium-test down --volumes --remove-orphans || true
+            '''
+        }
+
         success {
-            echo 'Build, Selenium Test and Pipeline completed successfully!'
+            echo 'Selenium testing completed successfully!'
         }
 
         failure {
@@ -37,5 +63,6 @@ pipeline {
         }
     }
 }
+
 
 
