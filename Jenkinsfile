@@ -1,4 +1,5 @@
 
+
 pipeline {
     agent any
 
@@ -15,18 +16,26 @@ pipeline {
             steps {
                 echo 'Running Selenium Test'
                 sh 'python3 -m pip install selenium --break-system-packages'
-                sh 'python3 firsttest.py'
+                sh 'python3 selenium_test.py'
+            }
+        }
+
+        stage('Deploy Application') {
+            steps {
+                echo 'Selenium tests passed. Application is ready for deployment.'
             }
         }
     }
 
     post {
         success {
-            echo 'Selenium Test Completed Successfully!'
+            echo 'Build, Selenium Test and Pipeline completed successfully!'
         }
+
         failure {
-            echo 'Selenium Test Failed!'
+            echo 'Pipeline failed. Check Console Output.'
         }
     }
 }
+
 
